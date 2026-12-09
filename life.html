@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Path of Life</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head>
+<body><main><div id="app"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib.js"></script>
+<script>
+// Spin, get a job, marry, have kids, buy a house, retire rich. Turn-based, host decides everything.
+const NC=60,TYPES=['bonus','expense','kid','wed','house','career','lucky'];
+const CELL=Array.from({length:NC},(_,i)=>i==0?'start':i==NC-1?'end':i%8==0?'pay':TYPES[(i*7+Math.floor(i/5))%TYPES.length]);
+const ICON={start:'🏁',end:'🏖️',pay:'💵',bonus:'🎁',expense:'🧾',kid:'👶',wed:'💍',house:'🏠',career:'📈',lucky:'🍀'};
+const BG={start:'#8ecae6',end:'#8ecae6',pay:'#80c98a',bonus:'#ffd166',expense:'#ef8a8a',kid:'#ffb3d1',wed:'#d6a5ff',house:'#c9a27a',career:'#9fd3ff',lucky:'#b8e986'};
+const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n/1000))+'k';
+const worth=p=>p.cash+(p.house?120000:0)+p.kids*15000+(p.wed?20000:0);
+Arcade.run({id:'life',title:'Path of Life',min:2,max:6,solo:'bots',start(ctx){
+ const P=ctx.players,COL=Arcade.COL,root=ctx.root;root.innerHTML='<div id="bd"></div><div class="card" id="act"></div><div class="card lg" id="lg"></div>';
+ const bd=root.querySelector('#bd'),act=root.querySelector('#act'),lgd=root.querySelector('#lg');
+ let S=null,tm=null,dead=false;
+ const cur=()=>S.ps[S.turn],log=m=>{S.log.push(m);if(S.log.length>40)S.log.shift()};
+ function init(){S={ps:P.map(p=>({id:p.id,name:p.name,c:p.c,bot:!!p.bot,pos:-1,cash:10000,sal:0,kids:0,wed:0,house:0,done:0,gone:0})),turn:0,ph:'choose',log:['Game started. Pick a path!'],spin:0,win:null};push()}
+ function push(){ctx.bcast(S);draw();if(!dead&&ctx.isHost)bot()}
+ function nextTurn(){const n=S.ps.length;let k=0;do{S.turn=(S.turn+1)%n;k++}while(S.ps[S.turn].done&&k<=n);
+  if(S.ps.every(p=>p.done)){S.ph='over';const b=[...S.ps].sort((a,b)=>worth(b)-worth(a))[0];S.win=b.name;log(b.name+' wins with '+money(worth(b))+'!')}
+  else S.ph=S.ps[S.turn].pos<0?'choose':'spin'}
+ function land(p){const c=CELL[p.pos];
+  if(c=='bonus'){const a=5000*(1+p.pos%4);p.cash+=a;log(p.name+' gets a bonus '+money(a))}
+  else if(c=='expense'){const a=3000+p.pos%5*2000;p.cash-=a;log(p.name+' pays '+money(a)+' in bills')}
+  else if(c=='kid'){p.kids++;p.cash-=2000;log(p.name+' has a baby! 👶')}
+  else if(c=='wed'){if(!p.wed){p.wed=1;p.cash+=10000;log(p.name+' gets married and receives gifts 💍')}else{p.cash+=3000;log(p.name+' celebrates an anniversary')}}
+  else if(c=='career'){p.sal+=10000;log(p.name+' gets a promotion: salary '+money(p.sal))}
+  else if(c=='lucky'){const w=Math.random()<0.6,a=w?15000:-10000;p.cash+=a;log(p.name+(w?' wins the lottery ':' gets a speeding fine ')+money(a))}
+  else if(c=='house'&&!p.house){S.ph='house';log(p.name+' sees a house for $80k');return}
+  else if(c=='pay')log(p.name+' lands on payday');
+  nextTurn()}
+ function retire(p){p.done=1;const a=p.house?0:0;log(p.name+' retires to the beach 🏖️ worth '+money(worth(p)));nextTurn()}
+ function act1(id,d){if(S.ph=='over')return;const p=cur();if(p.id!=id)return;
+  if(S.ph=='choose'&&(d.a=='college'||d.a=='career')){p.pos=0;if(d.a=='college'){p.cash-=40000;p.sal=60000;log(p.name+' goes to college (-$40k), salary $60k')}else{p.sal=30000;log(p.name+' starts working, salary $30k')}S.ph='spin'}
+  else if(S.ph=='spin'&&d.a=='spin'){const n=1+Math.floor(Math.random()*10);S.spin=n;let pos=p.pos;
+   for(let i=0;i<n&&pos<NC-1;i++){pos++;if(pos<NC-1&&CELL[pos]=='pay'){p.cash+=p.sal;log(p.name+' collects salary '+money(p.sal))}}
+   p.pos=pos;log(p.name+' spins '+n);if(pos>=NC-1)retire(p);else land(p)}
+  else if(S.ph=='house'&&(d.a=='buy'||d.a=='skip')){if(d.a=='buy'&&p.cash>=-20000){p.cash-=80000;p.house=1;log(p.name+' buys a house 🏠')}else log(p.name+' passes on the house');nextTurn()}
+  push()}
+ function bot(){clearTimeout(tm);if(!S||S.ph=='over')return;const p=cur();if(!p.bot)return;
+  tm=setTimeout(()=>{if(dead)return;const a=S.ph=='choose'?(Math.random()<0.5?'college':'career'):S.ph=='spin'?'spin':(p.cash>=100000?'buy':'skip');act1(p.id,{a})},900)}
+ function draw(){if(!S)return;
+  let h='<div style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px">';
+  for(let i=0;i<NC;i++){const r=Math.floor(i/10),col=r%2?9-i%10:i%10,here=S.ps.filter(p=>p.pos==i&&!p.gone);
+   h+=`<div style="grid-area:${r+1}/${col+1};background:${BG[CELL[i]]};color:#222;border-radius:5px;min-height:44px;text-align:center;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative"><span>${ICON[CELL[i]]}</span><span style="display:flex;gap:1px;flex-wrap:wrap;justify-content:center">${here.map(p=>`<i style="width:11px;height:11px;border-radius:50%;background:${COL[p.c]};border:1.5px solid #fff;display:block"></i>`).join('')}</span></div>`}
+  bd.innerHTML=h+'</div><div class="lg" style="margin-top:4px">💵 payday · 🎁 bonus · 🧾 bills · 👶 baby · 💍 wedding · 🏠 house · 📈 promotion · 🍀 luck</div>'+
+  '<div class="card">'+S.ps.map((p,k)=>`<div class="p"><u style="background:${COL[p.c]}"></u>${k==S.turn&&S.ph!='over'?'▶ ':''}<b>${Arcade.esc(p.name)}${p.id==ctx.me?' (you)':''}</b><span class="lg">${p.pos<0?'choosing a path':p.done?'retired':'space '+p.pos+'/'+(NC-1)}${p.wed?' 💍':''}${p.kids?' 👶'+p.kids:''}${p.house?' 🏠':''}</span><span style="margin-left:auto"><b>${money(p.cash)}</b> <span class="lg">· pay ${money(p.sal)}</span></span></div>`).join('')+'</div>';
+  const p=cur(),mine=p.id==ctx.me;let a='';
+  if(S.ph=='over')a=`<b>🏆 ${Arcade.esc(S.win)} wins!</b><div class="lg">Score = cash + house $120k + kids $15k each + marriage $20k.</div>`+(ctx.isHost?'<button id="bk">Back</button>':'');
+  else if(mine){a=S.spin?`<div class="lg">Last spin: ${S.spin}</div>`:'';
+   if(S.ph=='choose')a+='<div>Choose your path</div><button data-d="college">College (-$40k, salary $60k)</button><button class="g" data-d="career">Career now (salary $30k)</button>';
+   else if(S.ph=='spin')a+='<button data-d="spin">🎡 Spin</button>';
+   else a+=`<div>Buy a house for $80k? (worth $120k at retirement)</div><button data-d="buy">Buy</button><button class="g" data-d="skip">Skip</button>`}
+  else a=`<div class="lg">${S.ph=='over'?'':Arcade.esc(p.name)+' is playing…'}</div>`;
+  act.innerHTML=a;lgd.innerHTML=S.log.slice(-6).reverse().map(x=>'<div>'+Arcade.esc(x)+'</div>').join('');
+  act.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d={a:b.dataset.d};if(ctx.isHost)act1(ctx.me,d);else ctx.send(d)});const bk=act.querySelector('#bk');if(bk)bk.onclick=ctx.exit}
+ if(ctx.isHost){init();ctx.onInput=(id,d)=>act1(id,d);ctx.onLeave=id=>{const p=S.ps.find(x=>x.id==id);if(p){p.gone=1;p.done=1;if(cur()===p)nextTurn();if(S.ph!='over'&&S.ps.every(x=>x.done))nextTurn();push()}}}
+ else ctx.onState=d=>{S=d;draw()};
+ return()=>{dead=true;clearTimeout(tm)}}});
+</script></body></html>

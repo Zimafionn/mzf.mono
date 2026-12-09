@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Co-op Climb</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head>
+<body><main><div id="app"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib.js"></script>
+<script>
+// Levels in tile units (30x16). Border walls are added automatically.
+const LV=[
+ {name:'Warm up',spawn:[2,13],walls:[[5,12,4,1],[10,10,4,1],[16,12,4,1]],key:[11,9],spikes:[[22,13,2]],door:[27,13],btn:[]},
+ {name:'Hold the gate',spawn:[2,13],walls:[],key:[24,13],spikes:[],door:[27,13],
+  gate:{x:14,y:8,h:6},btn:[[6,13],[20,13]]},
+ {name:'Give me a boost',spawn:[2,13],walls:[[8,11,4,1],[16,12,2,1],[20,10,3,1]],key:[9,10],spikes:[[13,13,2],[24,13,2]],door:[27,13],btn:[]}];
+Arcade.run({id:'climb',title:'Co-op Climb',min:2,max:6,solo:'alone',soloNote:'Best with friends: later levels need teamwork. Solo is for practice.',start(ctx){
+ const TS=32,W=960,H=512,P=ctx.players,N=P.length,COL=Arcade.COL,PW=24,PH=28;
+ const cv=Arcade.canvas(ctx.root,W,H),g=cv.g;Arcade.pad(ctx.root,{a:'JUMP'},['u','d','b']);
+ const ov=document.createElement('div');ov.className='ov';ctx.root.appendChild(ov);
+ let o=null,S=null,ovk='',solids=[];
+ function load(i){o.lv=i;const L=LV[i];solids=[[0,0,30,1],[0,14,30,2],[0,0,1,16],[29,0,1,16],...L.walls].map(r=>r.map(v=>v*TS));
+  o.ps=P.map((p,k)=>({x:(L.spawn[0]+0.15*k)*TS,y:L.spawn[1]*TS+TS-PH,vx:0,vy:0,og:0,f:1,alive:!o.gone[p.id],dead:0,ind:0,pk:0}));
+  o.key={x:L.key[0]*TS+16,y:L.key[1]*TS+16,h:-1};o.used=false;o.open=false;o.phase='play';o.t=0}
+ const gateRect=()=>{const G=LV[o.lv].gate;return G?[G.x*TS,G.y*TS,TS,G.h*TS]:null};
+ const ov2=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
+ const prect=p=>[p.x,p.y,PW,PH];
+ function btnPressed(){const L=LV[o.lv];return L.btn.some(b=>o.ps.some(p=>p.alive&&ov2(prect(p),[b[0]*TS,b[1]*TS+22,TS,10])))}
+ const hits=(r)=>{for(const s of solids)if(ov2(r,s))return true;const gr=gateRect();return !!(gr&&!o.gateOpen&&ov2(r,gr))};
+ function respawn(p){const L=LV[o.lv];p.x=L.spawn[0]*TS;p.y=L.spawn[1]*TS+TS-PH;p.vx=p.vy=0;p.dead=0}
+ function kill(i){const p=o.ps[i];p.dead=40;if(o.key.h==i){o.key.h=-1;o.key.x=LV[o.lv].key[0]*TS+16;o.key.y=LV[o.lv].key[1]*TS+16}}
+ function step(){
+  const L=LV[o.lv];if(o.phase=='play'){o.t++;
+   const gr=gateRect();if(gr){const press=btnPressed();const inside=o.ps.some(p=>p.alive&&ov2(prect(p),gr));o.gateOpen=press||(o.gateOpen&&inside)}else o.gateOpen=true;
+   o.ps.forEach((p,i)=>{if(!p.alive)return;if(p.dead>0){if(--p.dead==0)respawn(p);return}
+    const k=ctx.keys[P[i].id]|0;p.vx=((k&2)?3:0)-((k&1)?3:0);if(p.vx)p.f=p.vx>0?1:-1;
+    if((k&(4|16|32))&&p.og){p.vy=-9.6;p.og=0}p.vy=Math.min(12,p.vy+0.5);
+    p.x+=p.vx;if(hits(prect(p))){const s=Math.sign(p.vx);let n=0;while(hits(prect(p))&&n++<8)p.x-=s;}
+    p.y+=p.vy;p.og=0;if(hits(prect(p))){const s=Math.sign(p.vy);let n=0;while(hits(prect(p))&&n++<16)p.y-=s;if(s>0)p.og=1;p.vy=0}
+    for(const sp of L.spikes)if(ov2(prect(p),[sp[0]*TS+4,sp[1]*TS+16,sp[2]*TS-8,16]))kill(i)});
+   for(let r=0;r<2;r++)for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=o.ps[i],b=o.ps[j];if(!a.alive||!b.alive||a.dead||b.dead)continue;if(!ov2(prect(a),prect(b)))continue;
+    const ox=Math.min(a.x+PW,b.x+PW)-Math.max(a.x,b.x),oy=Math.min(a.y+PH,b.y+PH)-Math.max(a.y,b.y);
+    if(oy<ox){const t=a.y<b.y?a:b;t.y-=oy;if(t.vy>0)t.vy=0;t.og=1}else{const d=a.x<b.x?-1:1;a.x+=d*ox/2;b.x-=d*ox/2}}
+   if(o.key.h<0&&!o.used)o.ps.forEach((p,i)=>{if(o.key.h<0&&p.alive&&!p.dead&&Math.hypot(p.x+PW/2-o.key.x,p.y+PH/2-o.key.y)<24)o.key.h=i});
+   if(o.key.h>=0){const p=o.ps[o.key.h];o.key.x+=(p.x+PW/2-o.key.x)*0.2;o.key.y+=(p.y-10-o.key.y)*0.2}
+   const dr=[L.door[0]*TS,L.door[1]*TS-TS,TS,TS*2];
+   if(!o.used&&o.key.h>=0&&ov2(prect(o.ps[o.key.h]),dr)){o.used=true;o.open=true;o.key.h=-1}
+   o.ps.forEach(p=>p.ind=o.open&&p.alive&&!p.dead&&ov2(prect(p),dr)?1:0);
+   const live=o.ps.filter(p=>p.alive);if(o.open&&live.length&&live.every(p=>p.ind)){o.phase=o.lv==LV.length-1?'win':'clear';o.timer=100}}
+  else if(o.phase=='clear'&&--o.timer<=0)load(o.lv+1)}
+ const snap=()=>({lv:o.lv,ps:o.ps.map(p=>[Math.round(p.x),Math.round(p.y),p.f,p.alive?1:0,p.dead,p.ind]),k:[Math.round(o.key.x),Math.round(o.key.y),o.key.h],used:o.used?1:0,go:o.gateOpen?1:0,ph:o.phase});
+ function draw(){const s=S;if(!s)return;const L=LV[s.lv];
+  g.fillStyle='#1f2a44';g.fillRect(0,0,W,H);g.fillStyle='#ffffff10';for(let i=0;i<8;i++)g.fillRect(60+i*130,60+(i%3)*70,70,18);
+  g.fillStyle='#59607a';[[0,0,30,1],[0,14,30,2],[0,0,1,16],[29,0,1,16],...L.walls].forEach(r=>{g.fillRect(r[0]*TS,r[1]*TS,r[2]*TS,r[3]*TS)});
+  g.fillStyle='#7d86a6';[[0,14,30,1],...L.walls].forEach(r=>g.fillRect(r[0]*TS,r[1]*TS,r[2]*TS,5));
+  g.fillStyle='#e74c3c';L.spikes.forEach(sp=>{for(let x=0;x<sp[2]*2;x++){g.beginPath();g.moveTo(sp[0]*TS+x*16,(sp[1]+1)*TS);g.lineTo(sp[0]*TS+x*16+8,(sp[1]+1)*TS-18);g.lineTo(sp[0]*TS+x*16+16,(sp[1]+1)*TS);g.fill()}});
+  L.btn.forEach(b=>{g.fillStyle='#f1c40f';g.fillRect(b[0]*TS+2,b[1]*TS+(s.go?28:24),TS-4,8-(s.go?4:0))});
+  if(L.gate&&!s.go){g.fillStyle='#f1c40f';g.fillRect(L.gate.x*TS+6,L.gate.y*TS,TS-12,L.gate.h*TS);g.fillStyle='#0003';for(let y=0;y<L.gate.h*2;y++)g.fillRect(L.gate.x*TS+6,L.gate.y*TS+y*16,TS-12,2)}
+  else if(L.gate){g.fillStyle='#f1c40f55';g.fillRect(L.gate.x*TS+14,L.gate.y*TS,4,L.gate.h*TS)}
+  const dx=L.door[0]*TS,dy=L.door[1]*TS-TS;g.fillStyle=s.used?'#2ecc71':'#8e5b2b';g.fillRect(dx+2,dy,TS-4,TS*2);g.fillStyle='#0004';g.fillRect(dx+6,dy+6,TS-12,TS*2-6);g.fillStyle='#fff';g.fillRect(dx+TS-10,dy+TS,4,4);
+  if(!s.used){g.fillStyle='#f1c40f';g.beginPath();g.arc(s.k[0],s.k[1],8,0,7);g.fill();g.fillRect(s.k[0]-2,s.k[1]+6,4,10);g.fillRect(s.k[0],s.k[1]+11,7,3)}
+  s.ps.forEach((p,i)=>{if(!p[3]||p[4])return;g.fillStyle=COL[P[i].c];g.beginPath();g.roundRect(p[0],p[1],PW,PH,6);g.fill();g.fillStyle='#fff';g.fillRect(p[0]+(p[2]>0?13:4),p[1]+6,7,7);g.fillStyle='#111';g.fillRect(p[0]+(p[2]>0?16:5),p[1]+8,3,4);
+   g.fillStyle='#fff';g.font='10px system-ui';g.textAlign='center';g.fillText(P[i].name,p[0]+PW/2,p[1]-5)});
+  g.textAlign='left';g.fillStyle='#fff';g.font='bold 14px system-ui';g.fillText('Level '+(s.lv+1)+': '+L.name+(s.used?'   🔑 unlocked, everyone to the door!':'   find the key'),40,24);
+  if(s.ph!='play'){g.fillStyle='#000a';g.fillRect(W/2-200,H/2-30,400,60);g.fillStyle='#fff';g.font='bold 26px system-ui';g.textAlign='center';g.fillText(s.ph=='win'?'You all made it!':'Level clear!',W/2,H/2+9)}
+  const k=s.ph+ctx.isHost;if(k!=ovk){ovk=k;ov.innerHTML=(ctx.isHost?'<button class="g" id="sk">Skip level</button> <button class="g" id="bk">Back</button> ':'')+'<span class="lg">Move: ◀ ▶ · Jump: ▲ / Space · Stand on friends\' heads · Everyone must reach the door</span>';
+   const sk=ov.querySelector('#sk'),bk=ov.querySelector('#bk');if(sk)sk.onclick=()=>{load(Math.min(LV.length-1,o.lv+1))};if(bk)bk.onclick=ctx.exit}}
+ let stop;
+ if(ctx.isHost){o={gone:{},gateOpen:false};load(0);let f=0;ctx.onLeave=id=>{o.gone[id]=1;const i=P.findIndex(p=>p.id==id);if(i>=0)o.ps[i].alive=false;if(o.key.h==i)o.key.h=-1};
+  stop=Arcade.loop(()=>{step();S=snap();if(++f%3==0)ctx.bcast(S)},draw)}
+ else{ctx.onState=d=>{S=d};stop=Arcade.loop(()=>{},draw)}
+ return stop}});
+</script></body></html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gun Squad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head>
+<body><main><div id="app"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib.js"></script>
+<script>
+Arcade.run({id:'gunsquad',title:'Gun Squad',min:2,max:4,solo:'alone',soloNote:'Run and gun to the end and beat the boss. More players = more firepower.',start(ctx){
+ const W=800,H=450,GY=380,WORLD=3200,P=ctx.players,N=P.length,COL=Arcade.COL;
+ const cv=Arcade.canvas(ctx.root,W,H),g=cv.g;Arcade.pad(ctx.root,{a:'FIRE',b:'JUMP'},['d']);
+ const ov=document.createElement('div');ov.className='ov';ctx.root.appendChild(ov);
+ let o=null,S=null,ovk='';
+ const rnd=(a,b)=>a+Math.random()*(b-a);
+ const newP=(i,x)=>({x,y:GY-34,vx:0,vy:0,f:1,up:0,og:1,cd:0,inv:90,alive:1,lives:o.ps[i]?o.ps[i].lives:3,score:o.ps[i]?o.ps[i].score:0,gun:0,pk:0,rs:0});
+ function init(){o={cam:0,ps:[],en:[],pb:[],eb:[],pu:[],boss:null,ph:"play",t:0,nx:900,gone:{},k:0};P.forEach((p,i)=>{o.ps[i]=null;o.ps[i]=newP(i,60+i*30);o.ps[i].inv=0})}
+ function spawn(){const x=o.cam+W+30,r=o.k++%5;
+  if(r==0||r==3)o.en.push({x,y:GY-30,w:22,h:30,hp:1,t:'s',cd:rnd(40,100),vx:0});
+  else if(r==1)o.en.push({x,y:GY-30,w:22,h:30,hp:1,t:'r',cd:0,vx:0});
+  else if(r==2)o.en.push({x,y:GY-40,w:30,h:40,hp:5,t:'h',cd:60,vx:0});
+  else o.en.push({x,y:GY-30,w:22,h:30,hp:1,t:'s',cd:70,vx:0});
+  o.nx+=rnd(110,190)+Math.max(0,60-N*10)*0}
+ const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ const pr=p=>({x:p.x,y:p.y,w:20,h:34});
+ function die(i){const p=o.ps[i];p.alive=0;p.lives--;p.rs=p.lives>0?90:0;p.gun=0}
+ function step(){
+  if(o.ph!='play')return;o.t++;
+  const live=o.ps.filter(p=>p.alive);
+  if(live.length){const lead=Math.max(...live.map(p=>p.x));o.cam=Math.max(o.cam,Math.min(WORLD-W,lead-W*0.45))}
+  while(!o.boss&&o.cam+W>=o.nx&&o.nx<2300)spawn();
+  if(!o.boss&&o.cam>=WORLD-W-10&&!o.bossSpawned){o.bossSpawned=1;o.boss={x:WORLD-170,y:GY-150,w:130,h:150,hp:60+N*20,max:60+N*20,cd:80,dir:1}}
+  o.ps.forEach((p,i)=>{
+   if(!p.alive){if(p.rs>0&&--p.rs==0&&!o.gone[P[i].id]){Object.assign(p,{alive:1,x:o.cam+60,y:GY-34,vx:0,vy:0,inv:150,cd:0})}return}
+   const k=ctx.keys[P[i].id]|0;p.vx=((k&2)?2.6:0)-((k&1)?2.6:0);if(p.vx)p.f=p.vx>0?1:-1;p.up=k&4?1:0;
+   if((k&32)&&p.og){p.vy=-9.4;p.og=0}p.vy+=0.45;p.x+=p.vx;p.y+=p.vy;if(p.y>=GY-34){p.y=GY-34;p.vy=0;p.og=1}
+   p.x=Math.max(o.cam+4,Math.min(WORLD-30,p.x));if(p.cd>0)p.cd--;if(p.inv>0)p.inv--;
+   if((k&16)&&p.cd<=0){p.cd=p.gun?5:11;const a=p.up?-Math.PI/2:(p.f>0?0:Math.PI);o.pb.push({x:p.x+10+Math.cos(a)*14,y:p.y+(p.up?0:14)+Math.sin(a)*14,vx:Math.cos(a)*9+(p.up?0:0),vy:Math.sin(a)*9+(p.gun?rnd(-.5,.5):0),o:i,l:55})}});
+  o.pb=o.pb.filter(b=>{b.x+=b.vx;b.y+=b.vy;if(--b.l<=0||b.x<o.cam-20||b.x>o.cam+W+20||b.y<-20)return false;
+   for(const e of o.en)if(e.hp>0&&hit({x:b.x-3,y:b.y-3,w:6,h:6},e)){e.hp--;if(e.hp<=0){o.ps[b.o].score+=e.t=='h'?300:100;if(Math.random()<0.18)o.pu.push({x:e.x,y:e.y+10,w:18,h:18})}return false}
+   if(o.boss&&hit({x:b.x-3,y:b.y-3,w:6,h:6},o.boss)){o.boss.hp--;o.ps[b.o].score+=10;if(o.boss.hp<=0){o.ps[b.o].score+=3000;o.ph='win'}return false}return true});
+  o.en=o.en.filter(e=>{if(e.hp<=0)return false;if(e.x<o.cam-80)return false;
+   let tg=null,td=1e9;o.ps.forEach(p=>{if(p.alive){const d=Math.abs(p.x-e.x);if(d<td){td=d;tg=p}}});
+   const sp=e.t=='r'?2.1:e.t=='h'?0.45:0.7;if(tg&&td>(e.t=='r'?0:170))e.x+=Math.sign(tg.x-e.x)*sp;
+   if(tg&&e.t!='r'&&--e.cd<=0&&td<520){e.cd=e.t=='h'?90:rnd(100,170);const a=Math.atan2(tg.y+12-e.y-10,tg.x-e.x);const n=e.t=='h'?3:1;for(let q=0;q<n;q++)o.eb.push({x:e.x+11,y:e.y+10,vx:Math.cos(a)*3.2,vy:Math.sin(a)*3.2,l:200,_d:q*0});if(e.t=='h'){o.eb[o.eb.length-1].vy+=0.6;o.eb[o.eb.length-3].vy-=0.6}}
+   o.ps.forEach((p,i)=>{if(p.alive&&!p.inv&&hit(pr(p),e))die(i)});return true});
+  if(o.boss){const b=o.boss;b.y+=Math.sin(o.t/50)*0.8;if(--b.cd<=0){b.cd=75;const tg=o.ps.find(p=>p.alive);if(tg){const a=Math.atan2(tg.y-b.y-50,tg.x-b.x);for(let q=-1;q<=1;q++)o.eb.push({x:b.x,y:b.y+50,vx:Math.cos(a+q*0.28)*3.6,vy:Math.sin(a+q*0.28)*3.6,l:260})}}
+   o.ps.forEach((p,i)=>{if(p.alive&&!p.inv&&hit(pr(p),b))die(i)})}
+  o.eb=o.eb.filter(b=>{b.x+=b.vx;b.y+=b.vy;if(--b.l<=0||b.y>GY+10||b.x<o.cam-30||b.y<-30)return false;
+   for(let i=0;i<N;i++){const p=o.ps[i];if(p.alive&&!p.inv&&hit(pr(p),{x:b.x-4,y:b.y-4,w:8,h:8})){die(i);return false}}return true});
+  o.pu=o.pu.filter(u=>{for(const p of o.ps)if(p.alive&&hit(pr(p),u)){p.gun=1;p.score+=50;return false}return true});
+  if(o.ps.every(p=>!p.alive&&p.rs==0))o.ph='over'}
+ const snap=()=>({cam:Math.round(o.cam),ps:o.ps.map(p=>[Math.round(p.x),Math.round(p.y),p.f,p.up,p.alive,p.inv,p.lives,p.score,p.gun]),en:o.en.map(e=>[Math.round(e.x),Math.round(e.y),e.t,e.hp]),pb:o.pb.map(b=>[Math.round(b.x),Math.round(b.y)]),eb:o.eb.map(b=>[Math.round(b.x),Math.round(b.y)]),pu:o.pu.map(u=>[Math.round(u.x),Math.round(u.y)]),bo:o.boss?[Math.round(o.boss.x),Math.round(o.boss.y),o.boss.hp,o.boss.max]:null,ph:o.ph});
+ function draw(){const s=S;if(!s)return;const c=s.cam;
+  const sky=g.createLinearGradient(0,0,0,GY);sky.addColorStop(0,'#5aa9e6');sky.addColorStop(1,'#cfe8ff');g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#7fb089';for(let i=-1;i<6;i++){const x=i*260-(c*0.3)%260;g.beginPath();g.moveTo(x,GY);g.lineTo(x+130,GY-110);g.lineTo(x+260,GY);g.fill()}
+  g.fillStyle='#8b6b4a';g.fillRect(0,GY,W,H-GY);g.fillStyle='#6fa14d';g.fillRect(0,GY,W,10);g.fillStyle='#0002';for(let x=-(c%60);x<W;x+=60)g.fillRect(x,GY+30,30,4);
+  s.pu.forEach(u=>{g.fillStyle='#f1c40f';g.fillRect(u[0]-c,u[1],18,18);g.fillStyle='#000';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('H',u[0]-c+9,u[1]+14)});
+  s.en.forEach(e=>{const x=e[0]-c,y=e[1];const big=e[2]=='h';g.fillStyle=e[2]=='r'?'#c0392b':big?'#6b3b2a':'#8e5b3a';g.fillRect(x,y+8,big?30:22,big?32:22);g.fillStyle='#f0c9a0';g.fillRect(x+4,y,big?22:14,10);g.fillStyle=big?'#444':'#3b6b2a';g.fillRect(x+2,y-3,big?26:18,6);g.fillStyle='#222';g.fillRect(x-6,y+16,10,4)});
+  if(s.bo){const b=s.bo,x=b[0]-c,y=b[1];g.fillStyle='#4a4f58';g.fillRect(x,y+40,130,110);g.fillStyle='#2e3238';g.fillRect(x+10,y+130,110,20);g.fillStyle='#6a7078';g.fillRect(x+20,y,90,50);g.fillStyle='#d33';g.fillRect(x+40,y+14,14,10);g.fillRect(x+76,y+14,14,10);g.fillStyle='#222';g.fillRect(x-30,y+44,50,12);
+   g.fillStyle='#000a';g.fillRect(W/2-150,12,300,12);g.fillStyle='#e74c3c';g.fillRect(W/2-148,14,296*b[2]/b[3],8)}
+  s.pb.forEach(b=>{g.fillStyle='#fff3a0';g.beginPath();g.arc(b[0]-c,b[1],3,0,7);g.fill()});s.eb.forEach(b=>{g.fillStyle='#ff5252';g.beginPath();g.arc(b[0]-c,b[1],4,0,7);g.fill()});
+  s.ps.forEach((p,i)=>{if(!p[4])return;if(p[5]>0&&Math.floor(p[5]/4)%2)return;const x=p[0]-c,y=p[1];g.fillStyle=COL[P[i].c];g.fillRect(x+2,y+10,16,18);g.fillStyle='#f0c9a0';g.fillRect(x+4,y,12,11);g.fillStyle=COL[P[i].c];g.fillRect(x+2,y-3,16,5);g.fillStyle='#333';g.fillRect(x+3,y+28,6,6);g.fillRect(x+11,y+28,6,6);
+   g.save();g.translate(x+10,y+17);g.rotate(p[3]?-Math.PI/2:(p[2]>0?0:Math.PI));g.fillStyle=p[8]?'#f39c12':'#222';g.fillRect(0,-2,22,5);g.restore();
+   g.fillStyle='#fff';g.font='10px system-ui';g.textAlign='center';g.fillText(P[i].name,x+10,y-8)});
+  g.textAlign='left';g.font='bold 13px system-ui';s.ps.forEach((p,i)=>{g.fillStyle='#000a';g.fillRect(6+i*140,6,132,20);g.fillStyle=COL[P[i].c];g.fillText(P[i].name+' ♥'+Math.max(0,p[6])+' '+p[7],12+i*140,21)});
+  if(s.ph!='play'){g.fillStyle='#000b';g.fillRect(W/2-200,H/2-34,400,68);g.fillStyle='#fff';g.font='bold 28px system-ui';g.textAlign='center';g.fillText(s.ph=='win'?'MISSION COMPLETE':'GAME OVER',W/2,H/2+10)}
+  const k=s.ph+ctx.isHost;if(k!=ovk){ovk=k;ov.innerHTML=s.ph!='play'?(ctx.isHost?'<button id="bk">Back</button>':'<span class="lg">Waiting for host…</span>'):'<span class="lg">Move: ◀ ▶ · Aim up: ▲ · Fire: Space/J · Jump: K/X · Grab H for the machine gun</span>';const b=ov.querySelector('#bk');if(b)b.onclick=ctx.exit}}
+ let stop;
+ if(ctx.isHost){init();let f=0;ctx.onLeave=id=>{o.gone[id]=1;const i=P.findIndex(p=>p.id==id);if(i>=0){o.ps[i].alive=0;o.ps[i].lives=0;o.ps[i].rs=0}};
+  stop=Arcade.loop(()=>{step();S=snap();if(++f%3==0)ctx.bcast(S)},draw)}
+ else{ctx.onState=d=>{S=d};stop=Arcade.loop(()=>{},draw)}
+ return stop}});
+</script></body></html>

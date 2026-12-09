@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tank Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head>
+<body><main><div id="app"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib.js"></script>
+<script>
+Arcade.run({id:'tanks',title:'Tank Arena',min:2,max:6,solo:'bots',start(ctx){
+ const W=800,H=480,T=40,R=14,P=ctx.players,N=P.length,COL=Arcade.COL,TAU=Math.PI*2;
+ const cv=Arcade.canvas(ctx.root,W,H),g=cv.g;Arcade.pad(ctx.root,{a:'FIRE'},['b']);
+ const ov=document.createElement('div');ov.className='ov';ctx.root.appendChild(ov);
+ let o=null,S=null,ovk='';
+ const wallHit=(w,x,y)=>w.some(c=>x>=c[0]*T&&x<c[0]*T+T&&y>=c[1]*T&&y<c[1]*T+T);
+ function newRound(){o.round++;o.phase='play';o.bl=[];o.walls=[];o.msg='';
+  o.tanks=P.map((p,i)=>{const a=TAU*i/N+(N==2?0:0.3),x=W/2+Math.cos(a)*(W/2-60),y=H/2+Math.sin(a)*(H/2-60);return{x,y,a:Math.atan2(H/2-y,W/2-x),hp:3,cd:0,alive:!(o.gone&&o.gone[p.id])}});
+  const near=(gx,gy)=>o.tanks.some(t=>Math.hypot(t.x-(gx*T+20),t.y-(gy*T+20))<95);
+  for(let k=0;k<26;k++){const gx=1+Math.floor(Math.random()*18),gy=1+Math.floor(Math.random()*10),mx=19-gx,my=11-gy;
+   if(near(gx,gy)||near(mx,my))continue;o.walls.push([gx,gy]);if(mx!=gx||my!=gy)o.walls.push([mx,my])}}
+ function push(t){for(const c of o.walls){const nx=Math.max(c[0]*T,Math.min(t.x,c[0]*T+T)),ny=Math.max(c[1]*T,Math.min(t.y,c[1]*T+T)),dx=t.x-nx,dy=t.y-ny,d=Math.hypot(dx,dy);
+   if(d<R){if(d>0.01){t.x+=dx/d*(R-d);t.y+=dy/d*(R-d)}else t.x+=R}}
+  t.x=Math.max(R,Math.min(W-R,t.x));t.y=Math.max(R,Math.min(H-R,t.y))}
+ function bot(i){const t=o.tanks[i];let b=null,bd=1e9;o.tanks.forEach((u,j)=>{if(j!=i&&u.alive){const d=Math.hypot(u.x-t.x,u.y-t.y);if(d<bd){bd=d;b=u}}});if(!b)return 0;
+  let df=Math.atan2(b.y-t.y,b.x-t.x)-t.a;df=Math.atan2(Math.sin(df),Math.cos(df));let k=0;
+  if(df>0.08)k|=2;else if(df<-0.08)k|=1;if(Math.abs(df)<0.7&&bd>130)k|=4;if(Math.abs(df)<0.14&&bd<420&&Math.random()<0.5)k|=16;
+  t.stuck=(t.stuck||0);if(t.px!==undefined&&Math.hypot(t.x-t.px,t.y-t.py)<0.2&&(k&4))t.stuck++;else t.stuck=0;t.px=t.x;t.py=t.y;
+  if(t.stuck>20){k=(k&~4)|(t.stuck%60<30?1:2)|8;if(t.stuck>80)t.stuck=0}return k}
+ function step(){
+  if(o.phase=='play'){
+   o.tanks.forEach((t,i)=>{if(!t.alive)return;const k=P[i].bot?bot(i):(ctx.keys[P[i].id]|0);
+    if(k&1)t.a-=0.055;if(k&2)t.a+=0.055;const v=(k&4?2.2:0)-(k&8?1.6:0);t.x+=Math.cos(t.a)*v;t.y+=Math.sin(t.a)*v;
+    if(t.cd>0)t.cd--;
+    if(k&16&&t.cd<=0&&o.bl.filter(b=>b.o==i).length<4){t.cd=22;o.bl.push({x:t.x+Math.cos(t.a)*(R+6),y:t.y+Math.sin(t.a)*(R+6),vx:Math.cos(t.a)*5,vy:Math.sin(t.a)*5,n:0,age:0,o:i})}});
+   for(let r=0;r<2;r++){o.tanks.forEach(t=>t.alive&&push(t));
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=o.tanks[i],b=o.tanks[j];if(!a.alive||!b.alive)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<2*R&&d>0.01){const f=(2*R-d)/2;a.x-=dx/d*f;a.y-=dy/d*f;b.x+=dx/d*f;b.y+=dy/d*f}}}
+   o.bl=o.bl.filter(b=>{b.age++;let nx=b.x+b.vx;if(wallHit(o.walls,nx,b.y)||nx<0||nx>W){b.vx=-b.vx;b.n++}else b.x=nx;
+    let ny=b.y+b.vy;if(wallHit(o.walls,b.x,ny)||ny<0||ny>H){b.vy=-b.vy;b.n++}else b.y=ny;
+    if(b.n>2||b.age>400)return false;
+    for(let i=0;i<N;i++){const t=o.tanks[i];if(!t.alive||(i==b.o&&b.age<12))continue;if(Math.hypot(t.x-b.x,t.y-b.y)<R+3){if(--t.hp<=0)t.alive=false;return false}}return true});
+   const al=o.tanks.map((t,i)=>t.alive?i:-1).filter(i=>i>=0);
+   if(al.length<=1){o.phase='won';o.timer=130;if(al.length){o.score[al[0]]++;o.msg=P[al[0]].name+' wins the round'}else o.msg='Draw'}}
+  else if(o.phase=='won'&&--o.timer<=0){if(Math.max(...o.score)>=3){o.phase='end';o.msg=P[o.score.indexOf(Math.max(...o.score))].name+' wins the match!'}else newRound()}}
+ function snap(){return{tk:o.tanks.map(t=>[Math.round(t.x),Math.round(t.y),+t.a.toFixed(2),t.hp,t.alive?1:0]),bl:o.bl.map(b=>[Math.round(b.x),Math.round(b.y)]),w:o.walls,sc:o.score,ph:o.phase,m:o.msg,r:o.round}}
+ function draw(){const s=S;if(!s)return;
+  g.fillStyle='#2b2d33';g.fillRect(0,0,W,H);g.strokeStyle='#33353c';g.lineWidth=1;for(let x=0;x<=W;x+=T){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<=H;y+=T){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  g.fillStyle='#7a6f5d';s.w.forEach(c=>{g.fillRect(c[0]*T,c[1]*T,T,T)});g.fillStyle='#968a74';s.w.forEach(c=>g.fillRect(c[0]*T+3,c[1]*T+3,T-6,T-6));
+  s.tk.forEach((t,i)=>{if(!t[4])return;g.save();g.translate(t[0],t[1]);g.rotate(t[2]);g.fillStyle=COL[P[i].c];g.fillRect(-R,-R+1,2*R,2*R-2);g.fillStyle='#0006';g.fillRect(-R,-R+1,5,2*R-2);g.fillRect(R-5,-R+1,5,2*R-2);g.fillStyle='#222';g.fillRect(0,-3,R+10,6);g.fillStyle=COL[P[i].c];g.beginPath();g.arc(0,0,7,0,TAU);g.fill();g.restore();
+   g.fillStyle='#fff';g.font='10px system-ui';g.textAlign='center';g.fillText(P[i].name,t[0],t[1]-R-10);for(let h=0;h<3;h++){g.fillStyle=h<t[3]?'#2ecc71':'#555';g.fillRect(t[0]-12+h*8,t[1]-R-7,6,3)}});
+  g.fillStyle='#fff';s.bl.forEach(b=>{g.beginPath();g.arc(b[0],b[1],3,0,TAU);g.fill()});
+  g.textAlign='left';g.font='bold 13px system-ui';P.forEach((p,i)=>{g.fillStyle=COL[p.c];g.fillText(p.name+' '+s.sc[i],8+i*120,18)});
+  g.textAlign='center';if(s.m){g.fillStyle='#000a';g.fillRect(W/2-190,H/2-26,380,52);g.fillStyle='#fff';g.font='bold 22px system-ui';g.fillText(s.m,W/2,H/2+8)}
+  const k=s.ph+ctx.isHost;if(k!=ovk){ovk=k;ov.innerHTML=s.ph=='end'?(ctx.isHost?'<button id="bk">Back</button>':'<span class="lg">Waiting for host…</span>'):'<span class="lg">Turn: ◀ ▶ · Move: ▲ ▼ (or A/D, W/S) · Fire: Space · First to 3 round wins</span>';const b=ov.querySelector('#bk');if(b)b.onclick=ctx.exit}}
+ let stop;
+ if(ctx.isHost){o={tanks:[],bl:[],walls:[],score:P.map(()=>0),phase:'play',round:0,msg:'',gone:{}};newRound();let f=0;
+  ctx.onLeave=id=>{o.gone[id]=1;const i=P.findIndex(p=>p.id==id);if(i>=0&&o.tanks[i])o.tanks[i].alive=false};
+  stop=Arcade.loop(()=>{step();S=snap();if(++f%3==0)ctx.bcast(S)},draw)}
+ else{ctx.onState=d=>{S=d};stop=Arcade.loop(()=>{},draw)}
+ return stop}});
+</script></body></html>

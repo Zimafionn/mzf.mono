@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Monopoly Online</title>
+<meta name="description" content="Monopoly-style board game. Play solo against AI, or create a multiplayer game and share the code.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4efe6;--card:#fff;--ink:#1d1d1f;--mut:#6b6b70;--line:#c9c2b3;--ac:#1a7f4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c1f;--card:#26272b;--ink:#eee;--mut:#9a9aa2;--line:#45464c;--ac:#3fbf7f}}
+:root[data-theme="dark"]{--bg:#1b1c1f;--card:#26272b;--ink:#eee;--mut:#9a9aa2;--line:#45464c;--ac:#3fbf7f}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:620px;margin:0 auto;padding:8px}
+h1{font-size:18px;margin:4px 0 8px;letter-spacing:2px;text-align:center}
+#bd{display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(11,1fr);aspect-ratio:1;width:100%;background:var(--line);border:1px solid var(--line)}
+.c{position:relative;background:var(--card);border:.5px solid var(--line);overflow:hidden;display:flex;flex-direction:column;font-size:clamp(5px,1.7vw,9px);line-height:1.1;text-align:center;min-width:0}
+.c i{display:block;height:18%;min-height:3px}.c b{font-weight:600;padding:1px}.c small{color:var(--mut)}
+.k{position:absolute;bottom:1px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:1px}
+.k u{width:13px;height:13px;border-radius:50%;border:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1;text-decoration:none}
+#mid{grid-area:2/2/11/11;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:6px}
+#mid .d{font-size:clamp(22px,7vw,40px)}#mid .s{font-size:clamp(11px,3.4vw,16px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+.p{display:flex;align-items:center;gap:8px;padding:3px 0}.p u{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;text-decoration:none}.pk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}.pk button{margin:0;height:46px;padding:0;font-size:22px;border:3px solid transparent}.pk button[aria-pressed=true]{border-color:var(--ink)}.pk button:disabled{opacity:.2}.p span{margin-left:auto;color:var(--mut)}
+button,input{font:inherit;border-radius:10px;border:1px solid var(--line);padding:9px 14px;background:var(--card);color:var(--ink)}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;margin:4px 6px 0 0}button.g{background:var(--card);color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.4}
+.lg{font-size:13px;color:var(--mut);max-height:130px;overflow:auto}.lg div{padding:1px 0}.n{text-align:center;color:var(--mut);padding:20px}
+.cd{font:700 30px ui-monospace,Menlo,monospace;letter-spacing:8px;text-align:center}.on{color:#2ecc71;font-style:normal;font-size:12px}.off{color:var(--mut);font-style:normal;font-size:12px;opacity:.7}
+</style></head><body><main><a href="index.html" style="color:var(--mut);text-decoration:none">← All games</a><h1>MONOPOLY</h1><div id="app"><p class="n">Connecting…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const SQ=`Start|g|0|0|0;Lisbon|p|60|4|0;Chance|c|0|0|0;Athens|p|60|8|0;Income Tax|t|200|0|0;Rail A|r|200|0|0;Oslo|p|100|6|1;Chance|c|0|0|0;Vienna|p|100|6|1;Prague|p|120|8|1;Jail|j|0|0|0;Rome|p|140|10|2;Power Co|u|150|0|0;Madrid|p|140|10|2;Berlin|p|160|12|2;Rail B|r|200|0|0;Dublin|p|180|14|3;Chance|c|0|0|0;Seoul|p|180|14|3;Sydney|p|200|16|3;Free Park|f|0|0|0;Toronto|p|220|18|4;Chance|c|0|0|0;Chicago|p|220|18|4;Boston|p|240|20|4;Rail C|r|200|0|0;Paris|p|260|22|5;London|p|260|22|5;Water Co|u|150|0|0;Milan|p|280|24|5;Go to Jail|x|0|0|0;Dubai|p|300|26|6;Tokyo|p|300|26|6;Chance|c|0|0|0;Singapore|p|320|28|6;Rail D|r|200|0|0;Chance|c|0|0|0;Zurich|p|350|35|7;Luxury Tax|t|100|0|0;Monaco|p|400|50|7`.split(';').map(x=>{const a=x.split('|');return{n:a[0],t:a[1],pr:+a[2],rn:+a[3],g:+a[4]}});
+const COL=['#8b5a2b','#7ec8e3','#e75fa8','#f39c12','#e74c3c','#f1c40f','#27ae60','#2c4fd6'],PC=['#e63946','#2a9d8f','#e9c46a','#457b9d','#9b5de5','#f4a261','#ff6fb5','#6c757d'],CN=['Red','Teal','Yellow','Blue','Purple','Orange','Pink','Gray'],IC=['🎩','🚗','🐶','🚢','🐱','👢','🚀','🦖'];
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=undefined,me=null,ref=null,db=null,ok=false,armed=false,nm='',cin='',msg='',code='',room=null,online=new Set(),peer=null,conns={},isHost=false,hc=null,solo=false,np=2,sn='',bt=null,pc=0,pi=0,setup=false;
+const BOTS=['Ava','Max','Leo','Mia','Zed'];
+const cl=()=>JSON.parse(JSON.stringify(S)),r6=()=>1+Math.floor(Math.random()*6),cur=s=>s.players[s.turn];
+const lg=(s,m)=>{s.log.push(m);if(s.log.length>30)s.log.shift()};
+const save=s=>{S=s;render();net(s)};
+const fresh=()=>({phase:'lobby',players:[],turn:0,own:{},log:['Game created'],dice:[0,0],dbl:0,again:false});
+const rc=i=>i<=10?[11,11-i]:i<20?[21-i,1]:i<=30?[1,i-19]:[i-29,11];
+const ownsAll=(s,o,g)=>SQ.every((q,i)=>q.t!='p'||q.g!=g||s.own[i]===o);
+function rent(s,i,o,t){const q=SQ[i];if(q.t=='r')return 25*2**(SQ.reduce((n,x,k)=>n+(x.t=='r'&&s.own[k]===o?1:0),0)-1);if(q.t=='u')return 4*t;return q.rn*(ownsAll(s,o,q.g)?2:1)}
+function broke(s,p,to){const ix=s.players.indexOf(p);p.out=true;p.cash=0;Object.keys(s.own).forEach(k=>{if(s.own[k]===ix){to?s.own[k]=s.players.indexOf(to):delete s.own[k]}});lg(s,p.name+' is bankrupt!')}
+function pay(s,p,to,a){if(to)to.cash+=Math.max(0,Math.min(p.cash,a));p.cash-=a;if(p.cash<0)broke(s,p,to)}
+function jail(s,p){p.pos=10;p.jail=1;s.again=false;s.phase='end';s.dbl=0;lg(s,p.name+' goes to jail')}
+const CH=[['Bank pays you $150',(s,p)=>p.cash+=150],['Pay $100 doctor’s fee',(s,p)=>pay(s,p,null,100)],['Advance to Start, collect $200',(s,p)=>{p.pos=0;p.cash+=200}],['Go to jail',jail],['Collect $50 from every player',(s,p)=>s.players.forEach(o=>{if(o!==p&&!o.out)pay(s,o,p,50)})],['You win a crossword: $100',(s,p)=>p.cash+=100]];
+function chance(s,p){const c=CH[Math.floor(Math.random()*CH.length)];lg(s,p.name+': '+c[0]);c[1](s,p)}
+function chk(s){const al=s.players.filter(x=>!x.out);if(al.length==1){s.phase='over';s.win=al[0].name}else if(cur(s).out&&s.phase!='over')s.phase='end'}
+function land(s,p,d,t){const i=p.pos,q=SQ[i],o=s.own[i];s.again=d;s.phase=d?'roll':'end';
+ if('pru'.includes(q.t)){if(o===undefined)s.phase='buy';else if(o!==s.turn){const ow=s.players[o],a=rent(s,i,o,t);lg(s,`${p.name} pays ${ow.name} $${a}`);pay(s,p,ow,a)}}
+ else if(q.t=='t'){lg(s,`${p.name} pays $${q.pr} (${q.n})`);pay(s,p,null,q.pr)}
+ else if(q.t=='x')jail(s,p);else if(q.t=='c')chance(s,p);
+ chk(s);save(s)}
+function move(s,p,t,d){const n=(p.pos+t)%40;if(n<p.pos){p.cash+=200;lg(s,p.name+' passes Start: +$200')}p.pos=n;lg(s,`${p.name} lands on ${SQ[n].n}`);land(s,p,d,t)}
+function roll(){const s=cl(),p=cur(s),a=r6(),b=r6(),d=a==b,t=a+b;s.dice=[a,b];
+ if(p.jail){if(d){p.jail=0;lg(s,p.name+' rolled doubles, out of jail');return move(s,p,t,false)}
+  if(++p.jail>3){p.cash-=50;p.jail=0;lg(s,p.name+' pays $50 bail');return move(s,p,t,false)}
+  lg(s,p.name+' stays in jail');s.phase='end';return save(s)}
+ if(d){if(++s.dbl>=3){s.dbl=0;lg(s,p.name+' rolled three doubles');jail(s,p);return save(s)}}else s.dbl=0;
+ move(s,p,t,d)}
+function buy(y){const s=cl(),p=cur(s),q=SQ[p.pos];if(y&&p.cash>=q.pr){p.cash-=q.pr;s.own[p.pos]=s.turn;lg(s,`${p.name} buys ${q.n} for $${q.pr}`)}s.phase=s.again?'roll':'end';save(s)}
+function next(){const s=cl();do{s.turn=(s.turn+1)%s.players.length}while(s.players[s.turn].out);s.phase='roll';s.dbl=0;save(s)}
+function seat(p){const name=String(p.name||'').trim().slice(0,14),c=p.c,ic=p.ic;
+ if(!S||S.phase!='lobby'||S.players.length>=6||!name||!PC[c]||!IC[ic]||S.players.some(x=>x.id===p.id||x.c===c))return false;
+ const s=cl();s.players.push({id:p.id,name,pos:0,cash:1500,jail:0,out:false,c,ic});lg(s,name+' joined');save(s);return true}
+function join(){if(!hasName())return;const p={id:me,name:nm,c:pc,ic:pi};if(isHost)seat(p);else if(hc&&hc.open)hc.send({t:'join',p})}
+function start(){const s=cl();if(s.players.length<2)return;s.phase='roll';s.turn=0;lg(s,'Game started!');save(s)}
+const bc=()=>{const m={t:'state',s:S,on:[...online]};Object.values(conns).forEach(c=>{try{c.send(m)}catch(e){}})};
+function net(s){if(solo){try{localStorage.setItem('mono_solo',JSON.stringify(s))}catch(e){}}else if(isHost){try{localStorage.setItem('mono_'+code,JSON.stringify(s))}catch(e){}bc()}else if(hc&&hc.open)hc.send({t:'state',s})}
+function leave(){setup=false;clearTimeout(bt);bt=null;solo=false;armed=false;if(peer)peer.destroy();peer=null;conns={};hc=null;isHost=false;room=null;online=new Set();code='';S=undefined}
+function host(c,s){isHost=true;S=s;online=new Set([me]);peer=new Peer('mono-'+c);room=peer;
+ peer.on('error',e=>{if(e.type=='unavailable-id'){leave();msg='That code is already in use. Try again.'}else msg='Connection problem ('+e.type+')';render()});
+ peer.on('connection',cn=>{
+  cn.on('data',d=>{if(d.t=='hello'){conns[d.id]=cn;cn._id=d.id;online=new Set([me,...Object.keys(conns)]);bc();render()}else if(d.t=='join'){if(cn._id&&!seat({...d.p,id:cn._id}))bc()}else if(d.t=='state'){S=d.s;render();net(S)}});
+  cn.on('close',()=>{if(cn._id&&conns[cn._id]===cn){delete conns[cn._id];online=new Set([me,...Object.keys(conns)]);bc();render()}})});
+ net(S);render()}
+function guest(c){peer=new Peer();
+ peer.on('open',()=>{hc=peer.connect('mono-'+c,{reliable:true});room=hc;hc.on('open',()=>hc.send({t:'hello',id:me}));
+  hc.on('data',d=>{if(d.t=='state'){S=d.s;online=new Set(d.on||[]);render()}});
+  hc.on('close',()=>{leave();msg='The host left the game.';render()})});
+ peer.on('error',()=>{S=null;render()});
+ setTimeout(()=>{if(code===c&&S===undefined){S=null;render()}},12000)}
+const hasName=()=>{nm=nm.trim().slice(0,14);if(nm)try{localStorage.setItem('mono_name',nm)}catch(e){}return!!nm};
+function enter(c,mk){c=c.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){msg='Enter a valid game code';render();return}
+ if(!mk&&!hasName()){cin=c;msg='Enter your name, then tap Join.';render();return}
+ leave();code=c;S=undefined;msg='';location.hash=c;let sv=null;try{sv=JSON.parse(localStorage.getItem('mono_'+c))}catch(e){}
+ if(mk||sv)host(c,sv||fresh());else guest(c);render()}
+const savedSolo=()=>{try{const s=JSON.parse(localStorage.getItem('mono_solo'));return s&&s.phase!='over'?s:null}catch(e){return null}};
+function openSolo(s){leave();solo=true;msg='';location.hash='';save(s)}
+function newSolo(n,name,c,ic){const s=fresh(),P=(id,name,c,ic,bot)=>({id,name,pos:0,cash:1500,jail:0,out:false,c,ic,bot});
+ const cs=PC.map((_,k)=>k).filter(k=>k!==c),is=IC.map((_,k)=>k).filter(k=>k!==ic);
+ s.players.push(P(me,name.trim().slice(0,14)||'Player',c,ic,false));for(let i=1;i<n;i++)s.players.push(P('bot'+i,BOTS[i-1],cs[i-1],is[i-1],true));
+ s.phase='roll';s.log=['Game started!'];openSolo(s)}
+// AI buys if it keeps a cash cushion; it takes more risk to finish a colour set or block a rival's.
+function botWants(s,p){const i=p.pos,q=SQ[i],left=p.cash-q.pr;if(left<0)return false;
+ if(q.t=='p'){const rest=SQ.map((x,k)=>x.t=='p'&&x.g==q.g&&k!=i?s.own[k]:null).filter(o=>o!==null);
+  if(rest.every(o=>o===s.turn)||rest.every(o=>o!==undefined&&o===rest[0]))return left>=20}
+ return left>=150}
+function botTick(){if(!solo||bt||!S||S.phase=='over'||!cur(S).bot)return;
+ bt=setTimeout(()=>{bt=null;if(!solo||!cur(S).bot)return;
+  if(S.phase=='roll')roll();else if(S.phase=='buy')buy(botWants(S,cur(S)));else if(S.phase=='end')next()},900)}
+function create(){if(!hasName()){msg='Enter your name first.';render();return}const L='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];enter(c,true)}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1).toUpperCase();if(ok&&h&&h!==code)enter(h)});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a||!ok)return;const k=a.dataset.a;
+ if(k=='create')create();else if(k=='np'){np=+a.dataset.n;render()}else if(k=='solo'){setup=true;render()}else if(k=='back'){setup=false;render()}else if(k=='pc'){pc=+a.dataset.n;render()}else if(k=='pi'){pi=+a.dataset.n;render()}else if(k=='go')newSolo(np,sn,pc,pi);else if(k=='resume'){const s=savedSolo();if(s)openSolo(s)}else if(k=='enter')enter(cin);else if(k=='leave'){leave();location.hash='';render()}else if(k=='skip2')next();
+ else if(k=='join')join();else if(k=='start')start();else if(k=='roll')roll();else if(k=='buy')buy(true);else if(k=='skip')buy(false);else if(k=='end')next();
+ else if(k=='reset'){if(!armed){armed=true;render();return}armed=false;if(solo){const y=S.players[0];newSolo(S.players.length,y.name,y.c,y.ic??y.c)}else save(fresh())}});
+document.addEventListener('input',e=>{if(e.target.id=='nm')nm=e.target.value;if(e.target.id=='ci')cin=e.target.value;if(e.target.id=='sn')sn=e.target.value});
+function paint(h){const f=document.activeElement,id=f&&['nm','ci','sn'].includes(f.id)?f.id:null;$('app').innerHTML=h;const i=id&&$(id);if(i){i.focus();i.setSelectionRange(99,99)}}
+function picker(taken){if(taken.includes(pc))pc=PC.findIndex((_,k)=>!taken.includes(k));
+ const colors=PC.map((x,k)=>`<button data-a="pc" data-n="${k}" style="background:${x}" aria-label="${CN[k]}${taken.includes(k)?' (taken)':''}" aria-pressed="${k==pc}" ${taken.includes(k)?'disabled':''}>${taken.includes(k)?'✕':''}</button>`).join('');
+ const icons=IC.map((x,k)=>`<button class="g" data-a="pi" data-n="${k}" aria-pressed="${k==pi}" style="${k==pi?'background:'+PC[pc]:''}">${x}</button>`).join('');
+ return`<div class="card"><b>Choose your token</b><div style="margin-top:6px"><input id="${solo||setup?'sn':'nm'}" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(setup?sn:nm)}"></div><div style="margin-top:10px">Color</div><div class="pk">${colors}</div><div>Icon</div><div class="pk">${icons}</div><button data-a="${setup?'go':'join'}">Enter game</button><button class="g" data-a="${setup?'back':'leave'}">Back</button></div>`}
+function render(){const A=$('app');if(!ok)return;
+ if(setup){paint(picker([]));return}
+ if(!code&&!solo){const nums=[2,3,4,5,6].map(n=>`<button class="${n==np?'':'g'}" data-a="np" data-n="${n}" aria-pressed="${n==np}">${n}</button>`).join('');
+  paint(`<div class="card"><b>Single player</b><div style="margin-top:6px"><input id="sn" maxlength="14" placeholder="Your name" value="${esc(sn)}"></div><div style="margin-top:8px">How many players?</div><div>${nums}</div><div class="lg">You + ${np-1} AI opponent${np>2?'s':''}</div><button data-a="solo">Play vs AI</button>${savedSolo()?'<button class="g" data-a="resume">Resume last game</button>':''}</div><div class="card"><b>Multiplayer</b><div style="margin-top:6px"><input id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(nm)}"></div><div><button data-a="create">Create a game</button></div><div class="lg">You get a code to share with friends.</div><div style="margin-top:8px"><input id="ci" maxlength="6" placeholder="CODE" aria-label="Game code" value="${esc(cin)}" style="text-transform:uppercase;width:7em"> <button data-a="enter">Join</button></div>${msg?`<div class="lg">${esc(msg)}</div>`:''}</div>`);return}
+ if(S===undefined){A.innerHTML='<p class="n">Loading game…</p>';return}
+ if(S===null){A.innerHTML=`<div class="card"><div>No game found with code <b>${esc(code)}</b>.</div><button data-a="leave">Back</button></div>`;return}
+ const s=S,pl=s.players,mi=pl.findIndex(x=>x.id===me),cp=pl[s.turn],mine=s.phase!='lobby'&&s.phase!='over'&&cp&&cp.id===me;
+ if(!solo&&s.phase=='lobby'&&mi<0&&pl.length<6){paint(`<div class="card"><div class="cd">${esc(code)}</div><div class="lg" style="text-align:center">Game code</div></div>`+picker(pl.map(p=>p.c)));return}
+ let h=`<div class="card" style="text-align:center">${solo?`<b>Single player</b>`:`<div class="cd">${esc(code)}</div><span class="lg">Game code</span>`} <button class="g" data-a="leave">${solo?'Menu':'Leave'}</button></div><div id="bd" style="margin-top:8px">`;
+ SQ.forEach((q,i)=>{const[r,c]=rc(i),o=s.own[i],tk=pl.map((p,k)=>!p.out&&p.pos==i?`<u style="background:${PC[p.c]}">${IC[p.ic??p.c]}</u>`:'').join('');
+  const lbl=q.t=='c'?'?':q.n;h+=`<div class="c" style="grid-area:${r}/${c};${o!==undefined?`box-shadow:inset 0 0 0 2px ${PC[pl[o].c]}`:''}">${q.t=='p'?`<i style="background:${COL[q.g]}"></i>`:''}<b>${lbl}</b>${q.pr?`<small>$${q.pr}</small>`:''}<div class="k">${tk}</div></div>`});
+ const st=s.phase=='lobby'?'Waiting for players':s.phase=='over'?'🏆 '+esc(s.win)+' wins!':esc(cp.name)+'’s turn';
+ h+=`<div id="mid"><div class="d">${s.dice[0]?'🎲 '+s.dice[0]+' + '+s.dice[1]:'🎩'}</div><div class="s">${st}</div></div></div>`;
+ h+='<div class="card">'+pl.map((p,k)=>{const n=Object.values(s.own).filter(v=>v===k).length;return`<div class="p"><u style="background:${PC[p.c]}">${IC[p.ic??p.c]}</u>${s.phase!='lobby'&&k==s.turn&&s.phase!='over'?'▶ ':''}<b>${esc(p.name)}${p.id===me?' (you)':''}</b>${p.jail?' ⛓':''} ${solo?(p.bot?'<em class="off">AI</em>':''):online.has(p.id)?'<em class="on">● online</em>':'<em class="off">● offline</em>'}<span>${p.out?'out':'$'+p.cash+' · '+n+' props'}</span></div>`}).join('')||'<div class="n">No players yet</div>';
+ h+='</div><div class="card">';
+ if(s.phase=='lobby'){
+  h+=`<button data-a="start" ${pl.length<2?'disabled':''}>Start game</button><div class="lg">Share code <b>${esc(code)}</b> (up to 6 players). ${pl.filter(p=>online.has(p.id)).length} of ${pl.length} connected.${online.size>pl.length&&pl.length<6?' Someone is still choosing a token.':''}</div>`}
+ else if(s.phase=='over')h+='<b>Game over.</b>';
+ else if(mine){const q=SQ[cp.pos];
+  if(s.phase=='roll')h+=`<button data-a="roll">${cp.jail?'Roll to escape jail':'Roll dice'}</button>`;
+  if(s.phase=='buy')h+=`<div>Buy <b>${q.n}</b> for $${q.pr}?</div><button data-a="buy" ${cp.cash<q.pr?'disabled':''}>Buy</button><button class="g" data-a="skip">Skip</button>`;
+  if(s.phase=='end')h+='<button data-a="end">End turn</button>'}
+ else if(solo)h+=`<div class="lg">${pl[0].out?'You are bankrupt. Watch the AI finish, or start a new game.':esc(cp.name)+' is playing…'}</div>`;
+ else{h+=`<div class="lg">Waiting for ${esc(cp?cp.name:'')}…</div>`;if(mi>=0&&s.phase!='lobby'&&room&&online.size>0&&cp&&!online.has(cp.id))h+='<button class="g" data-a="skip2">Skip offline player</button>'}
+ h+=`</div><div class="card lg">${s.log.slice(-8).reverse().map(x=>'<div>'+esc(x)+'</div>').join('')}</div>`;
+ h+=`<div style="text-align:center"><button class="g" data-a="reset">${armed?'Tap again to wipe the game':'New game'}</button></div>`;
+ paint(h);
+ botTick()}
+try{me=localStorage.getItem('mono_me')}catch(e){}
+if(!me){me=Math.random().toString(36).slice(2,12);try{localStorage.setItem('mono_me',me)}catch(e){}}
+try{nm=localStorage.getItem('mono_name')||''}catch(e){}
+ok=true;{const h=location.hash.slice(1);h?enter(h):render()}
+</script></body></html>

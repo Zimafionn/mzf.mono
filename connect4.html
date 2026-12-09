@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Connect Four</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head>
+<body><main><div id="app"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="lib.js"></script>
+<script>
+const CW=7,CH=6;
+const lines=(()=>{const L=[];for(let r=0;r<CH;r++)for(let c=0;c<CW;c++)for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){const e=[];for(let k=0;k<4;k++){const rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>=CH||cc<0||cc>=CW)break;e.push(rr*CW+cc)}if(e.length==4)L.push(e)}return L})();
+const winner=b=>{for(const l of lines){const v=b[l[0]];if(v&&l.every(i=>b[i]==v))return l}return null};
+const drop=(b,c,p)=>{for(let r=CH-1;r>=0;r--)if(!b[r*CW+c]){const n=b.slice();n[r*CW+c]=p;return n}return null};
+function score(b,p){let s=0;const q=3-p;for(const l of lines){let a=0,o=0;for(const i of l){if(b[i]==p)a++;else if(b[i]==q)o++}if(a&&!o)s+=[0,1,4,30][a]||0;if(o&&!a)s-=[0,1,4,30][o]||0}for(let r=0;r<CH;r++)if(b[r*CW+3]==p)s+=3;return s}
+function mm(b,d,al,be,me,turn){const w=winner(b);if(w)return(b[w[0]]==me?1e5+d:-1e5-d);if(!d||b.every(x=>x))return score(b,me);
+ const order=[3,2,4,1,5,0,6];let best=turn==me?-1e9:1e9;
+ for(const c of order){const n=drop(b,c,turn);if(!n)continue;const v=mm(n,d-1,al,be,me,3-turn);
+  if(turn==me){best=Math.max(best,v);al=Math.max(al,v)}else{best=Math.min(best,v);be=Math.min(be,v)}if(be<=al)break}return best}
+function aiMove(b,p){let best=3,bv=-1e9;for(const c of [3,2,4,1,5,0,6]){const n=drop(b,c,p);if(!n)continue;const v=mm(n,5,-1e9,1e9,p,3-p)+Math.random()*0.5;if(v>bv){bv=v;best=c}}return best}
+Arcade.run({id:'connect4',title:'Connect Four',min:2,max:2,solo:'bots',start(ctx){
+ const P=ctx.players,COL=Arcade.COL;ctx.root.innerHTML='<div class="card" id="st" style="text-align:center"></div><div id="bd"></div><div class="ov" id="ac"></div>';
+ const st=ctx.root.querySelector('#st'),bd=ctx.root.querySelector('#bd'),ac=ctx.root.querySelector('#ac');
+ let S=null,tm=null,dead=false;
+ const fresh=(first)=>{S={b:Array(CW*CH).fill(0),t:first,w:null,line:null,first,draw:0};push()};
+ function move(id,c){if(!S||S.w||S.draw)return;const i=P.findIndex(p=>p.id==id);if(i!=S.t-1)return;const n=drop(S.b,c,S.t);if(!n)return;S.b=n;const l=winner(n);
+  if(l){S.w=S.t;S.line=l}else if(n.every(x=>x))S.draw=1;else S.t=3-S.t;push()}
+ function push(){ctx.bcast(S);draw();clearTimeout(tm);if(ctx.isHost&&!S.w&&!S.draw&&P[S.t-1].bot)tm=setTimeout(()=>{if(!dead)move(P[S.t-1].id,aiMove(S.b,S.t))},600)}
+ function draw(){if(!S)return;const mi=P.findIndex(p=>p.id==ctx.me),mine=!S.w&&!S.draw&&mi==S.t-1;
+  st.innerHTML=S.w?`🏆 <b>${Arcade.esc(P[S.w-1].name)}</b> wins!`:S.draw?'Draw!':`<span style="color:${COL[P[S.t-1].c]}">●</span> ${mine?'Your turn':Arcade.esc(P[S.t-1].name)+'’s turn'}`;
+  let h=`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;background:#2b4c9b;padding:8px;border-radius:12px;max-width:420px;margin:8px auto">`;
+  for(let c=0;c<CW;c++)for(let r=0;r<CH;r++){const v=S.b[r*CW+c],hi=S.line&&S.line.includes(r*CW+c);h+=`<button data-c="${c}" aria-label="Column ${c+1}" style="grid-area:${r+1}/${c+1};aspect-ratio:1;border-radius:50%;padding:0;margin:0;border:${hi?'4px solid #fff':'0'};background:${v?COL[P[v-1].c]:'#f4efe6'}" ${mine?'':'disabled'}></button>`}
+  bd.innerHTML=h+'</div>';bd.querySelectorAll('button').forEach(b=>{b.style.opacity='1';b.onclick=()=>{const c=+b.dataset.c;if(ctx.isHost)move(ctx.me,c);else ctx.send({c})}});
+  ac.innerHTML=(S.w||S.draw)&&ctx.isHost?'<button id="rm">Rematch</button> <button class="g" id="bk">Back</button>':(S.w||S.draw)?'<span class="lg">Waiting for host…</span>':'';
+  const rm=ac.querySelector('#rm'),bk=ac.querySelector('#bk');if(rm)rm.onclick=()=>fresh(3-S.first);if(bk)bk.onclick=ctx.exit}
+ if(ctx.isHost){ctx.onInput=(id,d)=>move(id,d.c);ctx.onLeave=id=>{if(S&&!S.w){const i=P.findIndex(p=>p.id==id);S.w=i==0?2:1;push()}};fresh(1)}
+ else ctx.onState=d=>{S=d;draw()};
+ return()=>{dead=true;clearTimeout(tm)}}});
+</script></body></html>
